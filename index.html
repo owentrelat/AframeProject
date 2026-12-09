@@ -7,114 +7,25 @@
     <script type="module" src="/src/main.js"></script>
   </head>
   <body>
-<a-scene background="color: #A61730" fog="type: exponential; color: #A61730; density: 0.1;">
-    <a-box
-    position="-4.25 0.075 -5.52"
-    rotation="0 0 0"
-    width="1.5"
-    height="2"
-    depth="0.05"
-    color="#350719"
-  ></a-box> 
-  <a-entity
-    geometry="primitive: cone; radiusBottom: 2; radiusTop: 2; height: 10; segmentsRadial: 3"
-    material="color: #350719; flatShading: true"
-    position="1.5 2.3 -7.25"
-    rotation="30 0 90">
-  </a-entity>
-  <a-box
-    position="1.5 0.075 -7.25"
-    width="10"
-    height="2.5"
-    depth="3.5"
-    color="#350719"
-  ></a-box>
-  <a-cone
-    position="-3 0.1 -1.6"
-    rotation="-15 0 0"
-    radius-bottom="2"
-    radius-top="0.1"
-    height="3"
-    material="color: #FFF1A8; opacity: 0.03; transparent: true; side: double"
-  ></a-cone>
-  <a-box
-    position="-3 1.6 -2.05"
-    rotation="60 0 0"
-    width="0.15"
-    height="0.4"
-    depth="0.02"
-    color="#C52B43"
-  ></a-box>
-  <a-cylinder
-    position="-3 0 -2.20"
-    rotation="0 0 0"
-    radius="0.03"
-    height="3"
-    color="#C52B43"
-  ></a-cylinder>
-    <a-plane
-    position="-3.75 0.075 -5.5"
-    rotation="-90 0 0"
-    width="0.5"
-    height="7"
-    color="#C52B43"
-  ></a-plane>    
-  <a-plane
-    position="-4.5 0.075 -5.5"
-    rotation="-90 0 0"
-    width="1"
-    height="7"
-    color="#350719"
-  ></a-plane>  
-  <a-plane
-    position="6 0.075 -4"
-    rotation="-90 0 0"
-    width="1"
-    height="3.5"
-    color="#C52B43"
-  ></a-plane>
-  <a-plane
-    position="0 0.075 -4"
-    rotation="-90 0 0"
-    width="7"
-    height="3.5"
-    color="#C52B43"
-  ></a-plane>
-    <a-plane
-    position="4.5 0.075 -4"
-    rotation="-90 0 0"
-    width="2"
-    height="3.5"
-    color="#350719"
-  ></a-plane>
-  <a-plane
-    position="0 0.01 0"
-    rotation="-90 0 0"
-    width="120"
-    height="3.5"
-    color="#590D29"
-  ></a-plane>
-  <a-box
-    position="0 0.01 -2"
-    width="120"
-    height="0.15"
-    depth="0.5"
-    color="#350719"
-  ></a-box>
-  <a-box
-    position="0 0.01 2"
-    width="120"
-    height="0.15"
-    depth="0.5"
-    color="#350719"
-  ></a-box>
-  <a-plane
-    position="0 0 -15"
-    rotation="-90 0 0"
-    width="120"
-    height="120"
-    color="#7D1028"
-  ></a-plane>
-</a-scene>
+    <a-scene
+      background="color: #C4FFA8"
+      fog="type: exponential; color: #C4FFA8; density: 0.1;"
+    >
+      <a-assets>
+        <a-asset-item id="roadModel" src="models/Road.glb"></a-asset-item>
+        <a-asset-item id="houseModel" src="models/house.glb"></a-asset-item>
+        <a-asset-item
+          id="lightModel"
+          src="models/NightLight.glb"
+        ></a-asset-item>
+      </a-assets>
+
+      <a-entity id="terrain"></a-entity>
+      <a-entity id="roadway"></a-entity>
+      <a-entity id="paths"></a-entity>
+      <a-entity id="houses"></a-entity>
+      <a-entity id="lights"></a-entity>
+      <a-entity id="barriers"></a-entity>
+    </a-scene>
   </body>
 </html>
