@@ -57,6 +57,13 @@ const paths = document.querySelector("#paths");
 const houses = document.querySelector("#houses");
 const lights = document.querySelector("#lights");
 const barriers = document.querySelector("#barriers");
+const ambientAudio = document.querySelector("#dark-song");
+
+document.addEventListener("click", () => {
+  ambientAudio.play().catch((error) => {
+    console.error("Impossible de lire Dark_song :", error);
+  });
+});
 
 const backgroundGround = document.createElement("a-plane");
 backgroundGround.setAttribute("position", "0 -0.02 0");
