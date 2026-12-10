@@ -9,16 +9,13 @@
   <body>
     <audio
       id="dark-song"
+      src="%BASE_URL%sounds/Dark_song.mp3"
       preload="auto"
       loop
+      playsinline
       hidden
-    >
-      <source
-        src="%BASE_URL%sounds/Dark_song.ogg"
-        type="audio/ogg; codecs=vorbis"
-      />
-      <source src="%BASE_URL%sounds/Dark_song.mp3" type="audio/mpeg" />
-    </audio>
+    ></audio>
+    <button id="audio-toggle" type="button">Activer le son</button>
     <a-scene
       background="color: #C4FFA8"
       fog="type: exponential; color: #C4FFA8; density: 0.1;"

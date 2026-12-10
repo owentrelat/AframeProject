@@ -9,3 +9,24 @@ a-scene {
   width: 100vw;
   height: 100vh;
 }
+
+#audio-toggle {
+  position: fixed;
+  z-index: 10;
+  top: 1rem;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 0.75rem 1.25rem;
+  border: 0;
+  border-radius: 0.5rem;
+  background: #ffffff;
+  color: #202020;
+  font: 600 1rem sans-serif;
+  cursor: pointer;
+  box-shadow: 0 2px 8px rgb(0 0 0 / 25%);
+}
+
+#audio-toggle:disabled {
+  cursor: default;
+  opacity: 0.75;
+}

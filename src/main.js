@@ -58,12 +58,34 @@ const houses = document.querySelector("#houses");
 const lights = document.querySelector("#lights");
 const barriers = document.querySelector("#barriers");
 const ambientAudio = document.querySelector("#dark-song");
+const audioToggle = document.querySelector("#audio-toggle");
+let audioActivationRequested = false;
 
-document.addEventListener("click", () => {
-  ambientAudio.play().catch((error) => {
+async function activateAudio() {
+  if (audioActivationRequested) {
+    return;
+  }
+
+  audioActivationRequested = true;
+  audioToggle.disabled = true;
+
+  try {
+    ambientAudio.load();
+    await ambientAudio.play();
+    audioToggle.textContent = "Son activé";
+  } catch (error) {
     console.error("Impossible de lire Dark_song :", error);
-  });
-});
+    audioActivationRequested = false;
+    audioToggle.disabled = false;
+    audioToggle.textContent =
+      error.name === "NotAllowedError"
+        ? "Autorisez le son dans Brave"
+        : "Réessayer";
+  }
+}
+
+audioToggle.addEventListener("pointerdown", activateAudio);
+audioToggle.addEventListener("click", activateAudio);
 
 const backgroundGround = document.createElement("a-plane");
 backgroundGround.setAttribute("position", "0 -0.02 0");
