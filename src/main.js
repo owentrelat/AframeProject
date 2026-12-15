@@ -1,6 +1,52 @@
 import "aframe";
 import "./style.css";
 
+AFRAME.registerComponent("gaze-light", {
+  schema: {
+    target: { type: "selector" },
+    radius: { type: "number", default: 0.1 },
+    distance: { type: "number", default: 1000 },
+  },
+
+  init() {
+    this.camera = this.el.sceneEl.camera;
+    this.targetPosition = new THREE.Vector3();
+    this.raycaster = new THREE.Raycaster();
+    this.screenCenter = new THREE.Vector2(0, 0);
+    this.intensity = 0;
+  },
+
+  tick(time, deltaTime) {
+    if (!this.camera || !this.data.target) {
+      return;
+    }
+
+    this.data.target.object3D.getWorldPosition(this.targetPosition);
+    this.raycaster.setFromCamera(this.screenCenter, this.camera);
+    const distance = this.camera.position.distanceTo(this.targetPosition);
+    const gazeDistance = this.raycaster.ray.distanceSqToPoint(
+      this.targetPosition
+    );
+    const isInGaze =
+      gazeDistance <= this.data.radius ** 2 && distance <= this.data.distance;
+    const targetIntensity = isInGaze ? 1 : 0;
+    const smoothing = 1 - Math.exp(-deltaTime / 120);
+
+    this.intensity = THREE.MathUtils.lerp(
+      this.intensity,
+      targetIntensity,
+      smoothing
+    );
+
+    this.data.target.setAttribute(
+      "material",
+      "emissiveIntensity",
+      this.intensity * 1.5
+    );
+    this.data.target.setAttribute("light", "intensity", this.intensity * 1.2);
+  },
+});
+
 const LOT_WIDTH = 12;
 const LOT_DEPTH = 12;
 const ROW_CENTERS = [-8.5, 8.5];
