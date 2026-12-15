@@ -47,11 +47,120 @@ AFRAME.registerComponent("gaze-light", {
   },
 });
 
+AFRAME.registerComponent("proximity-color", {
+  schema: {
+    distance: { type: "number", default: 3 },
+    baseColor: { type: "color", default: "#344C50FF" },
+    nearColor: { type: "color", default: "#FF5A1F" },
+    fireTarget: { type: "selector" },
+    fireDelay: { type: "number", default: 3000 },
+    fireDuration: { type: "number", default: 5000 },
+  },
+
+  init() {
+    this.cameraPosition = new THREE.Vector3();
+    this.targetPosition = new THREE.Vector3();
+    this.baseColor = new THREE.Color(this.data.baseColor);
+    this.nearColor = new THREE.Color(this.data.nearColor);
+    this.currentColor = this.baseColor.clone();
+    this.redDuration = 0;
+    this.fireStarted = false;
+    this.fireGrowthElapsed = 0;
+    this.backgroundBaseColor = new THREE.Color("#C4FFA8");
+    this.backgroundFireColor = new THREE.Color("#2B0808");
+    this.fogBaseColor = new THREE.Color("#C4FFA8");
+    this.fogFireColor = new THREE.Color("#8B1A1A");
+  },
+
+  tick(time, deltaTime) {
+    this.camera = this.el.sceneEl.camera;
+    if (!this.camera || !this.el.getObject3D("mesh")) {
+      return;
+    }
+
+    this.camera.getWorldPosition(this.cameraPosition);
+    this.el.object3D.getWorldPosition(this.targetPosition);
+    const distance = this.cameraPosition.distanceTo(this.targetPosition);
+    const targetProgress = THREE.MathUtils.clamp(
+      1 - distance / this.data.distance,
+      0,
+      1
+    );
+    const smoothing = 1 - Math.exp(-deltaTime / 180);
+
+    this.currentColor.lerp(
+      targetProgress === 0 ? this.baseColor : this.nearColor,
+      smoothing
+    );
+
+    const material = this.el.getObject3D("mesh").material;
+    material.color.copy(this.currentColor);
+    material.emissive.copy(this.currentColor);
+    material.needsUpdate = true;
+    this.el.setAttribute(
+      "light",
+      "color",
+      `#${this.currentColor.getHexString()}`
+    );
+
+    const isRed =
+      Math.abs(this.currentColor.r - this.nearColor.r) < 0.05 &&
+      Math.abs(this.currentColor.g - this.nearColor.g) < 0.05 &&
+      Math.abs(this.currentColor.b - this.nearColor.b) < 0.05;
+    if (isRed && !this.fireStarted) {
+      this.redDuration += deltaTime;
+      if (this.redDuration >= this.data.fireDelay) {
+        this.data.fireTarget.setAttribute("visible", true);
+        this.fireStarted = true;
+      }
+    } else if (!isRed) {
+      this.redDuration = 0;
+    }
+
+    if (this.fireStarted) {
+      this.fireGrowthElapsed = Math.min(
+        this.fireGrowthElapsed + deltaTime,
+        this.data.fireDuration
+      );
+      const growthProgress = this.fireGrowthElapsed / this.data.fireDuration;
+
+      for (const flame of this.data.fireTarget.children) {
+        const targetScale = Number(flame.dataset.targetScale);
+        flame.object3D.scale.setScalar(
+          THREE.MathUtils.lerp(0.01, targetScale, growthProgress)
+        );
+      }
+
+      const fogColor = this.fogBaseColor
+        .clone()
+        .lerp(this.fogFireColor, growthProgress);
+      const backgroundColor = this.backgroundBaseColor
+        .clone()
+        .lerp(this.backgroundFireColor, growthProgress);
+      this.el.sceneEl.setAttribute(
+        "background",
+        "color",
+        `#${backgroundColor.getHexString()}`
+      );
+      this.el.sceneEl.setAttribute(
+        "fog",
+        "color",
+        `#${fogColor.getHexString()}`
+      );
+      this.el.sceneEl.setAttribute(
+        "fog",
+        "density",
+        THREE.MathUtils.lerp(0.045, 0.28, growthProgress)
+      );
+    }
+  },
+});
+
 const LOT_WIDTH = 12;
 const LOT_DEPTH = 12;
-const ROW_CENTERS = [-8.5, 8.5];
-const COLUMN_CENTERS = [-12, 0, 12];
-const ROAD_LENGTH = 60;
+const ROW_CENTERS = [-42.5, -25.5, -8.5, 8.5, 25.5, 42.5];
+const COLUMN_CENTERS = [-36, -24, -12, 0, 12, 24, 36];
+const ROAD_LENGTH = 180;
 const ROAD_WIDTH = 5;
 const PATH_WIDTHS = [1.5, 1, 1.5];
 const HOUSE_BOUNDS = {
@@ -97,6 +206,16 @@ function addModel(parent, { model, position, rotation = "0 0 0", scale }) {
   return entity;
 }
 
+function addFlame(parent, { position, scale }) {
+  const flame = document.createElement("a-entity");
+  flame.setAttribute("gltf-model", "#flamesModel");
+  flame.setAttribute("animation-mixer", "");
+  flame.setAttribute("position", position);
+  flame.setAttribute("scale", "0.01 0.01 0.01");
+  flame.dataset.targetScale = scale;
+  parent.appendChild(flame);
+}
+
 const terrain = document.querySelector("#terrain");
 const roadway = document.querySelector("#roadway");
 const paths = document.querySelector("#paths");
@@ -136,8 +255,8 @@ audioToggle.addEventListener("click", activateAudio);
 const backgroundGround = document.createElement("a-plane");
 backgroundGround.setAttribute("position", "0 -0.02 0");
 backgroundGround.setAttribute("rotation", "-90 0 0");
-backgroundGround.setAttribute("width", 200);
-backgroundGround.setAttribute("height", 200);
+backgroundGround.setAttribute("width", 400);
+backgroundGround.setAttribute("height", 400);
 backgroundGround.setAttribute("color", "#7c9f74");
 terrain.appendChild(backgroundGround);
 
@@ -211,20 +330,52 @@ for (let row = 0; row < ROW_CENTERS.length; row += 1) {
   }
 }
 
-addModel(roadway, {
-  model: "#roadModel",
-  position: "0 0.2 0",
-  rotation: "0 90 0",
-  scale: `${ROAD_MODEL_SCALE.x} 0.5 ${ROAD_MODEL_SCALE.z}`,
-});
+for (const z of [-60, 0, 60]) {
+  addModel(roadway, {
+    model: "#roadModel",
+    position: `0 0.2 ${z}`,
+    rotation: "0 90 0",
+    scale: `${ROAD_MODEL_SCALE.x} 0.5 ${ROAD_MODEL_SCALE.z}`,
+  });
+}
 
-for (const side of [-1, 1]) {
-  for (const x of [-20, -10, 0, 10, 20]) {
-    addModel(lights, {
-      model: "#lightModel",
-      position: `${x} 0 ${side * (ROAD_WIDTH / 2 + 0.11)}`,
-      rotation: side < 0 ? "0 180 0" : "0 0 0",
-      scale: "1 1 1",
-    });
+for (const z of [-60, -30, 0, 30, 60]) {
+  for (const side of [-1, 1]) {
+    for (const x of [-20, -10, 0, 10, 20]) {
+      addModel(lights, {
+        model: "#lightModel",
+        position: `${x} 0 ${z + side * (ROAD_WIDTH / 2 + 0.11)}`,
+        rotation: side < 0 ? "0 180 0" : "0 0 0",
+        scale: "1 1 1",
+      });
+    }
   }
+}
+
+const houseFire = document.querySelector("#house-fire");
+const flamePositions = [
+  ["-4.2 1.2 -7", "3.2 3.2 3.2"],
+  ["-2.8 1.8 -7", "4 4 4"],
+  ["-1.4 1.4 -7", "3.6 3.6 3.6"],
+  ["0 2 -7", "4.5 4.5 4.5"],
+  ["1.5 1.6 -7", "3.8 3.8 3.8"],
+  ["3 1.2 -7", "3.4 3.4 3.4"],
+  ["4.2 0.9 -7", "3 3 3"],
+  ["-3.2 3.5 -7", "3.6 3.6 3.6"],
+  ["-1.6 4.2 -7", "4.2 4.2 4.2"],
+  ["0.2 4.8 -7", "4.8 4.8 4.8"],
+  ["1.8 4 -7", "4 4 4"],
+  ["3.4 3.2 -7", "3.4 3.4 3.4"],
+  ["-4 2 -8.2", "5 5 5"],
+  ["-2 3.2 -8.4", "6 6 6"],
+  ["0 4 -8.6", "7 7 7"],
+  ["2.2 3.2 -8.4", "6 6 6"],
+  ["4.2 2 -8.2", "5 5 5"],
+];
+
+for (const [position, scale] of flamePositions) {
+  addFlame(houseFire, {
+    position,
+    scale: Number.parseFloat(scale),
+  });
 }

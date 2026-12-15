@@ -18,9 +18,13 @@
     <button id="audio-toggle" type="button">Activer le son</button>
     <a-scene
       background="color: #C4FFA8"
-      fog="type: exponential; color: #C4FFA8; density: 0.1;"
+      fog="type: exponential; color: #C4FFA8; density: 0.045;"
       gaze-light="target: #light; radius: 2.5; distance: 1000"
     >
+      <a-entity id="camera-rig" position="6 0 0" rotation="0 90 0">
+        <a-camera position="0 1.8 0"></a-camera>
+      </a-entity>
+
       <a-assets timeout="10000">
         <a-asset-item
           id="roadModel"
@@ -33,6 +37,10 @@
         <a-asset-item
           id="lightModel"
           src="%BASE_URL%models/NightLight.glb"
+        ></a-asset-item>
+        <a-asset-item
+          id="flamesModel"
+          src="%BASE_URL%models/flames.glb"
         ></a-asset-item>
       </a-assets>
       <a-entity
@@ -49,13 +57,24 @@
         height="0.05"
         width="0.15"
         material="color: #E8F7FF; emissive: #BFEFFF; emissiveIntensity: 0; shader: standard"
-        light="type: point; color: #CFEFFF; intensity: 0; distance: 15; decay: 2"
+        light="type: point; color: #CFEFFF; intensity: 2; distance: 15; decay: 2"
+      ></a-box>
+      <a-box
+        id="light2"
+        proximity-color="distance: 4.5; base-color: #344C50; near-color: #FF5A1F; fire-target: #house-fire; fire-delay: 3000"
+        position="0.05 1.55 -6.8"
+        depth="0.05"
+        height="1.5"
+        width="1.5"
+        material="color: #344C50; emissive: #344C50; emissiveIntensity: 0; shader: standard"
+        light="type: point; color: #344C50; intensity: 2; distance: 15; decay: 2"
       ></a-box>
 
       <a-entity id="terrain"></a-entity>
       <a-entity id="roadway"></a-entity>
       <a-entity id="paths"></a-entity>
       <a-entity id="houses"></a-entity>
+      <a-entity id="house-fire" visible="false"></a-entity>
       <a-entity id="lights"></a-entity>
       <a-entity id="barriers"></a-entity>
     </a-scene>
