@@ -150,7 +150,7 @@ AFRAME.registerComponent("proximity-color", {
       this.el.sceneEl.setAttribute(
         "fog",
         "density",
-        THREE.MathUtils.lerp(0.045, 0.28, growthProgress)
+        THREE.MathUtils.lerp(0.1, 0.35, growthProgress)
       );
     }
   },
@@ -158,9 +158,9 @@ AFRAME.registerComponent("proximity-color", {
 
 const LOT_WIDTH = 12;
 const LOT_DEPTH = 12;
-const ROW_CENTERS = [-42.5, -25.5, -8.5, 8.5, 25.5, 42.5];
-const COLUMN_CENTERS = [-36, -24, -12, 0, 12, 24, 36];
-const ROAD_LENGTH = 180;
+const ROW_CENTERS = [-8.5, 8.5];
+const COLUMN_CENTERS = [-12, 0, 12];
+const ROAD_LENGTH = 60;
 const ROAD_WIDTH = 5;
 const PATH_WIDTHS = [1.5, 1, 1.5];
 const HOUSE_BOUNDS = {
@@ -255,8 +255,8 @@ audioToggle.addEventListener("click", activateAudio);
 const backgroundGround = document.createElement("a-plane");
 backgroundGround.setAttribute("position", "0 -0.02 0");
 backgroundGround.setAttribute("rotation", "-90 0 0");
-backgroundGround.setAttribute("width", 400);
-backgroundGround.setAttribute("height", 400);
+backgroundGround.setAttribute("width", 200);
+backgroundGround.setAttribute("height", 200);
 backgroundGround.setAttribute("color", "#7c9f74");
 terrain.appendChild(backgroundGround);
 
@@ -330,25 +330,21 @@ for (let row = 0; row < ROW_CENTERS.length; row += 1) {
   }
 }
 
-for (const z of [-60, 0, 60]) {
-  addModel(roadway, {
-    model: "#roadModel",
-    position: `0 0.2 ${z}`,
-    rotation: "0 90 0",
-    scale: `${ROAD_MODEL_SCALE.x} 0.5 ${ROAD_MODEL_SCALE.z}`,
-  });
-}
+addModel(roadway, {
+  model: "#roadModel",
+  position: "0 0.2 0",
+  rotation: "0 90 0",
+  scale: `${ROAD_MODEL_SCALE.x} 0.5 ${ROAD_MODEL_SCALE.z}`,
+});
 
-for (const z of [-60, -30, 0, 30, 60]) {
-  for (const side of [-1, 1]) {
-    for (const x of [-20, -10, 0, 10, 20]) {
-      addModel(lights, {
-        model: "#lightModel",
-        position: `${x} 0 ${z + side * (ROAD_WIDTH / 2 + 0.11)}`,
-        rotation: side < 0 ? "0 180 0" : "0 0 0",
-        scale: "1 1 1",
-      });
-    }
+for (const side of [-1, 1]) {
+  for (const z of [-20, 0, 20]) {
+    addModel(lights, {
+      model: "#lightModel",
+      position: `${side * (ROAD_WIDTH / 2 + 0.11)} 0 ${z}`,
+      rotation: side < 0 ? "0 270 0" : "0 90 0",
+      scale: "1 1 1",
+    });
   }
 }
 
@@ -379,3 +375,26 @@ for (const [position, scale] of flamePositions) {
     scale: Number.parseFloat(scale),
   });
 }
+
+AFRAME.registerComponent("camera-boundary", {
+  schema: {
+    minX: { type: "number", default: -5 },
+    maxX: { type: "number", default: 5 },
+    minZ: { type: "number", default: -12.5 },
+    maxZ: { type: "number", default: 0 },
+  },
+
+  tick() {
+    const position = this.el.object3D.position;
+    position.x = THREE.MathUtils.clamp(
+      position.x,
+      this.data.minX,
+      this.data.maxX
+    );
+    position.z = THREE.MathUtils.clamp(
+      position.z,
+      this.data.minZ,
+      this.data.maxZ
+    );
+  },
+});

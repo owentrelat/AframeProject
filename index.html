@@ -18,11 +18,14 @@
     <button id="audio-toggle" type="button">Activer le son</button>
     <a-scene
       background="color: #C4FFA8"
-      fog="type: exponential; color: #C4FFA8; density: 0.045;"
+      fog="type: exponential; color: #C4FFA8; density: 0.1;"
       gaze-light="target: #light; radius: 2.5; distance: 1000"
     >
       <a-entity id="camera-rig" position="6 0 0" rotation="0 90 0">
-        <a-camera position="0 1.8 0"></a-camera>
+        <a-camera 
+        position="0 1.8 0"
+        camera-boundary="minX: -5; maxX: 5; minZ: -12.5; maxZ: 0"
+        ></a-camera>
       </a-entity>
 
       <a-assets timeout="10000">
@@ -75,7 +78,7 @@
       <a-entity id="paths"></a-entity>
       <a-entity id="houses"></a-entity>
       <a-entity id="house-fire" visible="false"></a-entity>
-      <a-entity id="lights"></a-entity>
+      <a-entity id="lights" rotation="0 90 0"></a-entity>
       <a-entity id="barriers"></a-entity>
     </a-scene>
   </body>
