@@ -112,7 +112,7 @@ for (let row = 0; row < ROW_CENTERS.length; row += 1) {
       width: PATH_WIDTHS[column],
       height: 0.08,
       depth: 4,
-      color: "#b9b8b0",
+      color: "#b9d7bb",
     });
 
     const wallGap = PATH_WIDTHS[column] + 0.8;
@@ -126,7 +126,7 @@ for (let row = 0; row < ROW_CENTERS.length; row += 1) {
         width: wallSegmentWidth,
         height: 0.9,
         depth: 0.2,
-        color: "#a79d8d",
+        color: "#91a78d",
       });
     }
 
@@ -160,7 +160,7 @@ for (let row = 0; row < ROW_CENTERS.length; row += 1) {
       width: 0.12,
       height: 1.2,
       depth: LOT_DEPTH,
-      color: "#88745b",
+      color: "#61885b",
     });
   }
 }
