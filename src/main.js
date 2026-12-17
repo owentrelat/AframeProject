@@ -112,6 +112,13 @@ AFRAME.registerComponent("proximity-color", {
       if (this.redDuration >= this.data.fireDelay) {
         this.data.fireTarget.setAttribute("visible", true);
         this.fireStarted = true;
+        houseFireStarted = true;
+        startFireAudio().catch((error) => {
+          console.error("Impossible de lire le son du feu :", error);
+        });
+        startFireMusicTransition().catch((error) => {
+          console.error("Impossible de lire la musique du feu :", error);
+        });
       }
     } else if (!isRed) {
       this.redDuration = 0;
@@ -222,9 +229,311 @@ const paths = document.querySelector("#paths");
 const houses = document.querySelector("#houses");
 const lights = document.querySelector("#lights");
 const barriers = document.querySelector("#barriers");
-const ambientAudio = document.querySelector("#dark-song");
 const audioToggle = document.querySelector("#audio-toggle");
+const electricLight = document.querySelector("#light");
 let audioActivationRequested = false;
+let electricSoundInterval = null;
+let electricAudioContext = null;
+let electricPanner = null;
+let ambientBufferSource = null;
+let ambientGain = null;
+let fireBufferSource = null;
+let firePanner = null;
+let fireMusicBufferSource = null;
+let fireMusicGain = null;
+let houseFireStarted = false;
+let fireAudioLoading = false;
+let fireMusicLoading = false;
+
+async function startAmbientAudio() {
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) {
+    throw new Error("Web Audio n'est pas pris en charge");
+  }
+
+  if (!electricAudioContext) {
+    electricAudioContext = new AudioContext();
+  }
+  await electricAudioContext.resume();
+
+  if (ambientBufferSource) {
+    return;
+  }
+
+  const response = await fetch(
+    `${import.meta.env.BASE_URL}sounds/Dark_song.ogg`
+  );
+  if (!response.ok) {
+    throw new Error(`Lecture impossible: HTTP ${response.status}`);
+  }
+
+  const encodedAudio = await response.arrayBuffer();
+  const audioBuffer = await electricAudioContext.decodeAudioData(
+    encodedAudio.slice(0)
+  );
+  ambientGain = electricAudioContext.createGain();
+  ambientGain.gain.value = 0.35;
+
+  ambientBufferSource = electricAudioContext.createBufferSource();
+  ambientBufferSource.buffer = audioBuffer;
+  ambientBufferSource.loop = true;
+  ambientBufferSource.connect(ambientGain);
+  ambientGain.connect(electricAudioContext.destination);
+  ambientBufferSource.start();
+}
+
+async function startFireAudio() {
+  if (!houseFireStarted || fireBufferSource || fireAudioLoading) {
+    return;
+  }
+  fireAudioLoading = true;
+
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) {
+    fireAudioLoading = false;
+    return;
+  }
+
+  if (!electricAudioContext) {
+    electricAudioContext = new AudioContext();
+  }
+  await electricAudioContext.resume();
+
+  const response = await fetch(`${import.meta.env.BASE_URL}sounds/fire.ogg`);
+  if (!response.ok) {
+    fireAudioLoading = false;
+    throw new Error(`Lecture du feu impossible: HTTP ${response.status}`);
+  }
+
+  const encodedAudio = await response.arrayBuffer();
+  const audioBuffer = await electricAudioContext.decodeAudioData(
+    encodedAudio.slice(0)
+  );
+  const gain = electricAudioContext.createGain();
+  gain.gain.value = 0.22;
+
+  firePanner = electricAudioContext.createPanner();
+  firePanner.panningModel = "HRTF";
+  firePanner.distanceModel = "inverse";
+  firePanner.refDistance = 2;
+  firePanner.maxDistance = 18;
+  firePanner.rolloffFactor = 1;
+  gain.connect(firePanner);
+  firePanner.connect(electricAudioContext.destination);
+
+  fireBufferSource = electricAudioContext.createBufferSource();
+  fireBufferSource.buffer = audioBuffer;
+  fireBufferSource.loop = true;
+  fireBufferSource.connect(gain);
+  fireBufferSource.start();
+  updateSpatialFirePosition();
+  fireAudioLoading = false;
+}
+
+async function startFireMusicTransition() {
+  if (!houseFireStarted || fireMusicBufferSource || fireMusicLoading) {
+    return;
+  }
+  fireMusicLoading = true;
+
+  if (!electricAudioContext) {
+    const AudioContext = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContext) {
+      fireMusicLoading = false;
+      return;
+    }
+    electricAudioContext = new AudioContext();
+  }
+  await electricAudioContext.resume();
+
+  const response = await fetch(
+    `${import.meta.env.BASE_URL}sounds/firemusic.ogg`
+  );
+  if (!response.ok) {
+    fireMusicLoading = false;
+    throw new Error(`Lecture de la transition impossible: HTTP ${response.status}`);
+  }
+
+  const encodedAudio = await response.arrayBuffer();
+  const audioBuffer = await electricAudioContext.decodeAudioData(
+    encodedAudio.slice(0)
+  );
+
+  fireMusicGain = electricAudioContext.createGain();
+  fireMusicGain.gain.setValueAtTime(0, electricAudioContext.currentTime);
+  fireMusicGain.gain.linearRampToValueAtTime(
+    0.28,
+    electricAudioContext.currentTime + 4
+  );
+
+  fireMusicBufferSource = electricAudioContext.createBufferSource();
+  fireMusicBufferSource.buffer = audioBuffer;
+  fireMusicBufferSource.loop = false;
+  fireMusicBufferSource.connect(fireMusicGain);
+  fireMusicGain.connect(electricAudioContext.destination);
+  fireMusicBufferSource.start();
+
+  if (ambientGain) {
+    ambientGain.gain.cancelScheduledValues(electricAudioContext.currentTime);
+    ambientGain.gain.setValueAtTime(
+      ambientGain.gain.value,
+      electricAudioContext.currentTime
+    );
+    ambientGain.gain.linearRampToValueAtTime(
+      0.08,
+      electricAudioContext.currentTime + 4
+    );
+  }
+
+  fireMusicLoading = false;
+}
+
+function updateSpatialAudioListener() {
+  if (!electricAudioContext || !electricPanner) {
+    return;
+  }
+
+  const camera = document.querySelector("a-camera");
+  if (!camera) {
+    return;
+  }
+
+  const position = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  camera.object3D.getWorldPosition(position);
+  camera.object3D.getWorldDirection(forward);
+
+  if (electricAudioContext.listener.positionX) {
+    electricAudioContext.listener.positionX.value = position.x;
+    electricAudioContext.listener.positionY.value = position.y;
+    electricAudioContext.listener.positionZ.value = position.z;
+    electricAudioContext.listener.forwardX.value = forward.x;
+    electricAudioContext.listener.forwardY.value = forward.y;
+    electricAudioContext.listener.forwardZ.value = forward.z;
+  } else {
+    electricAudioContext.listener.setPosition(position.x, position.y, position.z);
+    electricAudioContext.listener.setOrientation(
+      forward.x,
+      forward.y,
+      forward.z,
+      0,
+      1,
+      0
+    );
+  }
+
+  const lightPosition = new THREE.Vector3();
+  electricLight.object3D.getWorldPosition(lightPosition);
+  if (electricPanner.positionX) {
+    electricPanner.positionX.value = lightPosition.x;
+    electricPanner.positionY.value = lightPosition.y;
+    electricPanner.positionZ.value = lightPosition.z;
+  } else {
+    electricPanner.setPosition(
+      lightPosition.x,
+      lightPosition.y,
+      lightPosition.z
+    );
+  }
+
+  updateSpatialFirePosition();
+}
+
+function updateSpatialFirePosition() {
+  if (!electricAudioContext || !firePanner) {
+    return;
+  }
+
+  const camera = document.querySelector("a-camera");
+  const fireTarget = document.querySelector("#house-fire");
+  if (!camera || !fireTarget) {
+    return;
+  }
+
+  const listenerPosition = new THREE.Vector3();
+  const forward = new THREE.Vector3();
+  camera.object3D.getWorldPosition(listenerPosition);
+  camera.object3D.getWorldDirection(forward);
+
+  if (electricAudioContext.listener.positionX) {
+    electricAudioContext.listener.positionX.value = listenerPosition.x;
+    electricAudioContext.listener.positionY.value = listenerPosition.y;
+    electricAudioContext.listener.positionZ.value = listenerPosition.z;
+    electricAudioContext.listener.forwardX.value = forward.x;
+    electricAudioContext.listener.forwardY.value = forward.y;
+    electricAudioContext.listener.forwardZ.value = forward.z;
+  }
+
+  const firePosition = new THREE.Vector3();
+  fireTarget.object3D.getWorldPosition(firePosition);
+  if (firePanner.positionX) {
+    firePanner.positionX.value = firePosition.x;
+    firePanner.positionY.value = firePosition.y;
+    firePanner.positionZ.value = firePosition.z;
+  } else {
+    firePanner.setPosition(firePosition.x, firePosition.y, firePosition.z);
+  }
+}
+
+function playElectricCrackle() {
+  if (!electricAudioContext || !electricPanner) {
+    return;
+  }
+
+  updateSpatialAudioListener();
+  const duration = 0.45;
+  const buffer = electricAudioContext.createBuffer(
+    1,
+    electricAudioContext.sampleRate * duration,
+    electricAudioContext.sampleRate
+  );
+  const samples = buffer.getChannelData(0);
+  for (let i = 0; i < samples.length; i += 1) {
+    const envelope = Math.pow(1 - i / samples.length, 2);
+    samples[i] = (Math.random() * 2 - 1) * envelope;
+  }
+
+  const source = electricAudioContext.createBufferSource();
+  const filter = electricAudioContext.createBiquadFilter();
+  const gain = electricAudioContext.createGain();
+  filter.type = "bandpass";
+  filter.frequency.value = 1800;
+  filter.Q.value = 0.7;
+  gain.gain.value = 0.025;
+
+  source.buffer = buffer;
+  source.connect(filter);
+  filter.connect(gain);
+  gain.connect(electricPanner);
+  source.start();
+}
+
+async function startElectricSoundLoop() {
+  if (electricSoundInterval) {
+    return;
+  }
+
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  if (!AudioContext) {
+    return;
+  }
+
+  if (!electricAudioContext) {
+    electricAudioContext = new AudioContext();
+    electricPanner = electricAudioContext.createPanner();
+    electricPanner.panningModel = "HRTF";
+    electricPanner.distanceModel = "inverse";
+    electricPanner.refDistance = 2;
+    electricPanner.maxDistance = 15;
+    electricPanner.rolloffFactor = 1;
+    electricPanner.connect(electricAudioContext.destination);
+  }
+
+  await electricAudioContext.resume();
+  updateSpatialAudioListener();
+  playElectricCrackle();
+  electricSoundInterval = window.setInterval(playElectricCrackle, 5000);
+}
 
 async function activateAudio() {
   if (audioActivationRequested) {
@@ -235,21 +544,23 @@ async function activateAudio() {
   audioToggle.disabled = true;
 
   try {
-    ambientAudio.load();
-    await ambientAudio.play();
-    audioToggle.textContent = "Son activé";
+    await startAmbientAudio();
   } catch (error) {
-    console.error("Impossible de lire Dark_song :", error);
+    console.error("Impossible de lire la musique ambiante :", error);
     audioActivationRequested = false;
     audioToggle.disabled = false;
-    audioToggle.textContent =
-      error.name === "NotAllowedError"
-        ? "Autorisez le son dans Brave"
-        : "Réessayer";
+    audioToggle.textContent = "Réessayer";
+    return;
   }
+
+  await startElectricSoundLoop();
+  await startFireAudio();
+  await startFireMusicTransition();
+  audioToggle.textContent = "Son activé";
+  audioToggle.disabled = false;
+  audioActivationRequested = false;
 }
 
-audioToggle.addEventListener("pointerdown", activateAudio);
 audioToggle.addEventListener("click", activateAudio);
 
 const backgroundGround = document.createElement("a-plane");
