@@ -22,10 +22,18 @@
       gaze-light="target: #light; radius: 2.5; distance: 1000"
     >
       <a-entity id="camera-rig" position="6 0 0" rotation="0 90 0">
-        <a-camera 
-        position="0 1.8 0"
-        camera-boundary="minX: -5; maxX: 5; minZ: -12.5; maxZ: 0"
+        <a-camera
+          position="0 1.8 0"
+          camera-boundary="minX: -5; maxX: 5; minZ: -12.5; maxZ: 0"
         ></a-camera>
+        <a-entity
+          thumbstick-move="rig: #camera-rig"
+          oculus-touch-controls="hand: left"
+        ></a-entity>
+        <a-entity
+          thumbstick-move="rig: #camera-rig"
+          oculus-touch-controls="hand: right"
+        ></a-entity>
       </a-entity>
 
       <a-assets timeout="10000">

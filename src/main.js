@@ -160,7 +160,7 @@ const LOT_WIDTH = 12;
 const LOT_DEPTH = 12;
 const ROW_CENTERS = [-8.5, 8.5];
 const COLUMN_CENTERS = [-12, 0, 12];
-const ROAD_LENGTH = 60;
+const ROAD_LENGTH = 40;
 const ROAD_WIDTH = 5;
 const PATH_WIDTHS = [1.5, 1, 1.5];
 const HOUSE_BOUNDS = {
@@ -255,8 +255,8 @@ audioToggle.addEventListener("click", activateAudio);
 const backgroundGround = document.createElement("a-plane");
 backgroundGround.setAttribute("position", "0 -0.02 0");
 backgroundGround.setAttribute("rotation", "-90 0 0");
-backgroundGround.setAttribute("width", 200);
-backgroundGround.setAttribute("height", 200);
+backgroundGround.setAttribute("width", 60);
+backgroundGround.setAttribute("height", 60);
 backgroundGround.setAttribute("color", "#7c9f74");
 terrain.appendChild(backgroundGround);
 
@@ -338,7 +338,7 @@ addModel(roadway, {
 });
 
 for (const side of [-1, 1]) {
-  for (const z of [-20, 0, 20]) {
+  for (const z of [-15, 0, 15]) {
     addModel(lights, {
       model: "#lightModel",
       position: `${side * (ROAD_WIDTH / 2 + 0.11)} 0 ${z}`,
@@ -395,6 +395,69 @@ AFRAME.registerComponent("camera-boundary", {
       position.z,
       this.data.minZ,
       this.data.maxZ
+    );
+  },
+});
+
+AFRAME.registerComponent("thumbstick-move", {
+  schema: {
+    rig: { type: "selector" },
+    speed: { type: "number", default: 1.8 },
+  },
+
+  init() {
+    this.axis = { x: 0, y: 0 };
+    this.deadzone = 0.15;
+    this.camera = null;
+    this.forward = new THREE.Vector3();
+    this.right = new THREE.Vector3();
+    this.move = new THREE.Vector3();
+    this.up = new THREE.Vector3(0, 1, 0);
+
+    this.onThumbstickMoved = (event) => {
+      this.axis.x = event.detail.x;
+      this.axis.y = event.detail.y;
+    };
+
+    this.el.addEventListener("thumbstickmoved", this.onThumbstickMoved);
+  },
+
+  remove() {
+    this.el.removeEventListener("thumbstickmoved", this.onThumbstickMoved);
+  },
+
+  tick(time, deltaTime) {
+    const x = Math.abs(this.axis.x) > this.deadzone ? this.axis.x : 0;
+    const y = Math.abs(this.axis.y) > this.deadzone ? this.axis.y : 0;
+    if (!x && !y) {
+      return;
+    }
+
+    if (!this.camera) {
+      this.camera = this.el.sceneEl.camera;
+    }
+    if (!this.camera || !this.data.rig) {
+      return;
+    }
+
+    this.camera.getWorldDirection(this.forward);
+    this.forward.y = 0;
+    this.forward.normalize();
+
+    this.right.crossVectors(this.forward, this.up).normalize();
+    this.move
+      .copy(this.forward)
+      .multiplyScalar(-y)
+      .addScaledVector(this.right, x);
+
+    if (this.move.lengthSq() > 1) {
+      this.move.normalize();
+    }
+
+    const position = this.data.rig.object3D.position;
+    position.addScaledVector(
+      this.move,
+      this.data.speed * (deltaTime / 1000)
     );
   },
 });
